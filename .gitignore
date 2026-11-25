@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*.local
+
+FRONTEND_SPEC.md
+UI_SPEC.md
+UI_IMPLEMENTATION.md
