@@ -30,7 +30,7 @@ export function setStoredToken(token: string | null){
 }
 
 interface RequestOptions extends RequestInit{
-    params?: Record<string, string | number | boolean | undefined>
+    params?: Record<string, string | number | boolean | undefined | unknown>
 }
 
 export async function request<T>(endpoint: string, options: RequestOptions = {}): Promise<T>{

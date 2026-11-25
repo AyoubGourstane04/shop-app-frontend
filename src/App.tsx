@@ -24,6 +24,7 @@ import { OrderConfirmationPage } from './pages/OrderConfirmationPage'
 import { ProductDetailPage } from './pages/ProductDetailPage'
 import type { Order } from './types/checkout'
 import type { Product } from './types/product'
+import { catalogApi } from './api/catalog'
 
 interface ProtectedRouteProps { admin?: boolean }
 
@@ -56,6 +57,18 @@ function Storefront() {
     }, 3500)
     return () => window.clearTimeout(timer)
   }, [announcement])
+
+  useEffect(() => {
+    catalogApi.getProducts()
+      .then(liveProducts => {
+        if (liveProducts.length > 0) {
+          setProducts(liveProducts)
+        }
+      })
+      .catch(err => {
+        console.warn('Could not load products from backend, using fallback:', err)
+      })
+  }, [])
 
   function announce(message: string) {
     setAnnouncement(current => ({ message, revision: current.revision + 1 }))
