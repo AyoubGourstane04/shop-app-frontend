@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ShoppingBag } from 'lucide-react'
 import { ProductGallery } from '../components/catalog/ProductGallery'
@@ -11,6 +11,7 @@ import { categories } from '../mocks/categories'
 import type { Product } from '../types/product'
 import { formatCurrency } from '../utils/formatCurrency'
 import { NotFoundPage } from './NotFoundPage'
+import { inventoryApi } from '../api/inventory'
 
 interface ProductDetailPageProps extends PurchaseActions { products: Product[] }
 interface ProductDetailProps extends ProductDetailPageProps { product: Product }
@@ -22,7 +23,16 @@ function ProductDetail({ product, products, ...actions }: ProductDetailProps) {
   const max = actions.available(product)
   const selectedQuantity = Math.min(quantity, Math.max(1, max))
   const related = products.filter(item => item.id !== product.id && item.categoryId === product.categoryId)
-  const stock = product.stock
+
+  const [liveStock, setLiveStock] = useState<number | undefined>(product.stock)
+
+  useEffect(() => {
+    inventoryApi.getStock(product.id).then(stock => {
+      setLiveStock(stock)
+    })
+  }, [product.id])
+
+  const stock = liveStock ?? product.stock
   const availability = stock === 0 ? 'Sold out' : stock !== undefined && stock <= 3 ? `Only ${stock} left` : 'In stock'
   return <Container className="page-space">
     <nav className="mb-5 flex flex-wrap items-center gap-2 text-sm text-muted" aria-label="Breadcrumb">

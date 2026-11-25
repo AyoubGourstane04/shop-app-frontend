@@ -1,7 +1,8 @@
-import { createContext, useState, type ReactNode } from 'react'
+import { createContext, useEffect, useState, type ReactNode } from 'react'
 import type { CartItem, CartSummary } from '../types/cart'
 import type { Product } from '../types/product'
 import { storeCurrency } from '../utils/formatCurrency'
+import { inventoryApi } from '../api/inventory'
 
 interface CartState {
   items: CartItem[]
@@ -56,6 +57,27 @@ export function CartProvider({ children }: CartProviderProps) {
         ? { product, quantity: Math.min(item.quantity, product.stock ?? Infinity) }
         : item))
   }
+
+  useEffect(() => {
+    if(!items.length) return
+
+    const productIds = items.map(item => item.product.id)
+    inventoryApi.getBatchStock(productIds).then(stockMap => {
+      if(!Object.keys(stockMap).length) return
+
+      setItems(current => current.map(item => {
+        const available = stockMap[item.product.id]
+        if(available === undefined) return item
+        const updatedProduct = {...item.product, stock: available}
+
+        return {
+          product: updatedProduct,
+          quantity: Math.min(item.quantity, available),
+        }
+      }).filter(item => item.quantity > 0))
+    })
+  }, [items.length])
+
 
   return <CartContext.Provider value={{ items, summary, available, add, changeQuantity, remove, reconcileStock, clear: () => setItems([]) }}>{children}</CartContext.Provider>
 }
