@@ -1,52 +1,52 @@
-import { Product } from "../types/product"
-import { apiClient } from "./client"
+import type { Product, ProductStatus } from '../types/product'
+import { apiClient } from './client'
+import { readAmount } from './money'
 
-export interface ProductQueryParams{
-    query?: string
-    category?: string
-    min?: string | number
-    max?: string | number
-    featured?: boolean
-    sort?: string
-    page?: number
-    size?: number
-    [key: string]: unknown
+export interface SpringPage<T> {
+  content: T[]
+  totalElements: number
+  totalPages: number
+  size: number
+  number: number
 }
 
-interface SpringPage<T>{
-    content: T[]
-    totalElements: number
-    totalPages: number
-    size: number
-    number: number
+export interface ProductResponse {
+  id: string
+  sku: string
+  name: string
+  description: string | null
+  price: number | string
+  currency: string
+  status: ProductStatus
+  imageUrl: string | null
+  categoryId: string | null
+  isFeatured: boolean
+  createdAt: string
 }
 
-function mapProduct(p: any) : Product{
-    return {
-        id: p.id,
-        sku: p.sku,
-        name: p.name,
-        description: p.description,
-        price: Number(p.price),
-        currency: p.currency,
-        status: p.status,
-        categoryId: p.categoryId,
-        imageUrl: p.imageUrl,
-        images: p.images ?? [],
-        stock: p.stock ?? 10,
-        featured: p.isFeatured ?? p.featured ?? false,
-    }
+export function mapProduct(product: ProductResponse): Product {
+  return {
+    id: product.id, sku: product.sku, name: product.name, description: product.description ?? '',
+    price: readAmount(product.price), currency: product.currency, status: product.status,
+    imageUrl: product.imageUrl ?? '', categoryId: product.categoryId ?? '', featured: product.isFeatured,
+  }
 }
 
 export const catalogApi = {
-    getProducts: async (params?: ProductQueryParams): Promise<Product[]> => {
-        const response = await apiClient.get<SpringPage<any>>('/api/v1/products', {params})
+  async getAllProducts(): Promise<Product[]> {
+    const products: Product[] = []
+    let page = 0
+    let totalPages: number
+    do {
+      const result = await apiClient.get<SpringPage<ProductResponse>>('/api/v1/products', { params: { page } })
+      products.push(...result.content.map(mapProduct))
+      totalPages = result.totalPages
+      page += 1
+    } while (page < totalPages)
+    return products
+  },
 
-        return (response.content || []).map(mapProduct)
-    },
-
-    getProductById: async (id: string): Promise<Product> => {
-        const response = await apiClient.get<any>(`/api/v1/products/${id}`)
-        return mapProduct(response)
-    },
+  async getProductById(id: string): Promise<Product> {
+    return mapProduct(await apiClient.get<ProductResponse>(`/api/v1/products/${encodeURIComponent(id)}`))
+  },
 }

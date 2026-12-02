@@ -15,6 +15,7 @@ interface ProductCardProps {
 
 export function ProductCard({ product, categoryName, canAdd, onAddToCart }: ProductCardProps) {
   const availability = product.stock === 0 ? 'Sold out' : (product.stock ?? Infinity) <= 3 ? 'Low stock' : ''
+  const unavailable = product.stock === undefined ? 'Stock unavailable' : product.stock === 0 ? 'Sold out' : 'Stock limit reached'
   return <article className="product-card">
     <Link to={`/products/${product.id}`} className="product-photo" tabIndex={-1} aria-hidden="true">
       <ProductImage src={product.imageUrl} alt={product.name} />
@@ -24,8 +25,8 @@ export function ProductCard({ product, categoryName, canAdd, onAddToCart }: Prod
       <div><p className="text-muted text-[.8125rem]">{categoryName}</p><h3 className="font-extrabold"><Link to={`/products/${product.id}`}>{product.name}</Link></h3></div>
       <p className="font-bold">{formatCurrency(product.price, product.currency)}</p>
     </div>
-    <Button variant="secondary" disabled={!canAdd} aria-label={canAdd ? `Add to bag: ${product.name}` : `${product.name}: ${product.stock === 0 ? 'sold out' : 'stock limit reached'}`} onClick={() => onAddToCart(product)} className="w-full">
-      {canAdd && <Plus size={16} />} {canAdd ? 'Add to bag' : product.stock === 0 ? 'Sold out' : 'Stock limit reached'}
+    <Button variant="secondary" disabled={!canAdd} aria-label={canAdd ? `Add to bag: ${product.name}` : `${product.name}: ${unavailable}`} onClick={() => onAddToCart(product)} className="w-full">
+      {canAdd && <Plus size={16} />} {canAdd ? 'Add to bag' : unavailable}
     </Button>
   </article>
 }

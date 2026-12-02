@@ -1,36 +1,43 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { CartDrawer } from './components/cart/CartDrawer'
 import { Footer } from './components/layout/Footer'
 import { Navbar } from './components/layout/Navbar'
 import { AuthProvider } from './contexts/AuthContext'
 import { useAuth } from './hooks/useAuth'
-import { mockAddresses, mockOrders } from './mocks/orders'
-import { products as mockProducts } from './mocks/products'
-import { AccountPage } from './pages/AccountPage'
-import { AdminPage } from './pages/AdminPage'
+import { AccountPage, AccountOrders, AccountProfile, AccountAddresses } from './pages/AccountPage'
+import { AdminPage, AddProductPage, AdminProductsPage, AdminEditProductPage, AdminInventoryPage, AdminOrdersPage } from './pages/AdminPage'
+import { AdminDashboard, AdminPaymentsPage } from './pages/AdminReportingPages'
 import { LoginPage, RegisterPage } from './pages/AuthPages'
 import { UnauthorizedPage } from './pages/UnauthorizedPage'
-import type { OrderStatus, PortalOrder, SavedAddress } from './types/portal'
 import { CartProvider } from './contexts/CartContext'
 import { useCart } from './hooks/useCart'
 import { usePageNavigation } from './hooks/usePageNavigation'
 import { useTheme } from './hooks/useTheme'
 import { CatalogPage } from './pages/CatalogPage'
-import { CheckoutPage } from './pages/CheckoutPage'
+import { CheckoutPage, type CheckoutAttempt } from './pages/CheckoutPage'
 import { HomePage } from './pages/HomePage'
 import { NotFoundPage } from './pages/NotFoundPage'
-import { OrderConfirmationPage } from './pages/OrderConfirmationPage'
+import { OrderConfirmationPage, type ConfirmedOrder } from './pages/OrderConfirmationPage'
 import { ProductDetailPage } from './pages/ProductDetailPage'
-import type { Order } from './types/checkout'
 import type { Product } from './types/product'
 import { catalogApi } from './api/catalog'
+import { inventoryApi } from './api/inventory'
 
 interface ProtectedRouteProps { admin?: boolean }
 
+function SessionFeedback() {
+  const { status, retry, logout } = useAuth()
+  return <div className="page-space text-center">
+    {status === 'loading' ? <p role="status">Checking your session…</p>
+      : <><p role="alert">Could not verify your session.</p><div className="mt-3 flex flex-wrap justify-center gap-2"><button className="button button-secondary" onClick={retry}>Retry</button><button className="button button-secondary" onClick={logout}>Sign out</button></div></>}
+  </div>
+}
+
 function ProtectedRoute({ admin }: ProtectedRouteProps) {
-  const { role } = useAuth()
+  const { role, status } = useAuth()
   const { pathname } = useLocation()
+  if (status !== 'ready') return <SessionFeedback />
   if (role === 'GUEST') return <Navigate to="/login" state={{ from: pathname }} replace />
   if (admin && role !== 'ADMIN') return <UnauthorizedPage />
   return <Outlet />
@@ -40,12 +47,18 @@ function Storefront() {
   const { theme, setTheme } = useTheme()
   const cart = useCart()
   const auth = useAuth()
-  const [products, setProducts] = useState(mockProducts)
-  const [orders, setOrders] = useState(mockOrders)
-  const [addresses, setAddresses] = useState(mockAddresses)
+  const [products, setProducts] = useState<Product[]>([])
+  const [catalogStatus, setCatalogStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [catalogRetry, setCatalogRetry] = useState(0)
   const published = products.filter(product => product.status === 'PUBLISHED')
   const [drawer, setDrawer] = useState<'open' | 'closed' | 'navigated'>('closed')
-  const [order, setOrder] = useState<Order | null>(null)
+  const identity = auth.user?.id ?? 'guest'
+  const activeCheckout = useRef<CheckoutAttempt | null>(null)
+  const [confirmation, setConfirmation] = useState<{ identity: string; value: ConfirmedOrder } | null>(null)
+  useEffect(() => { setConfirmation(null) }, [identity])
+  const refreshStock = useCallback(() => {
+    setCatalogRetry(value => value + 1)
+  }, [])
   const [processing, setProcessing] = useState(false)
   const [announcement, setAnnouncement] = useState({ message: '', revision: 0 })
   usePageNavigation()
@@ -59,16 +72,23 @@ function Storefront() {
   }, [announcement])
 
   useEffect(() => {
-    catalogApi.getProducts()
-      .then(liveProducts => {
-        if (liveProducts.length > 0) {
-          setProducts(liveProducts)
-        }
-      })
-      .catch(err => {
-        console.warn('Could not load products from backend, using fallback:', err)
-      })
-  }, [])
+    let active = true
+
+    async function loadCatalog() {
+      try {
+        const products = await catalogApi.getAllProducts()
+        const stock = await inventoryApi.getBatchStock(products.map(product => product.id)).catch(() => ({} as Record<string, number>))
+        if (!active) return
+        setProducts(products.map(product => ({ ...product, stock: stock[product.id] })))
+        setCatalogStatus('ready')
+      } catch {
+        if (active) setCatalogStatus('error')
+      }
+    }
+
+    void loadCatalog()
+    return () => { active = false }
+  }, [catalogRetry])
 
   function announce(message: string) {
     setAnnouncement(current => ({ message, revision: current.revision + 1 }))
@@ -81,73 +101,70 @@ function Storefront() {
     announce(`Added ${amount} × ${product.name} to your bag.`)
   }
 
-  function updateStock(id: string, stock: number) {
-    const product = products.find(item => item.id === id)
-    if (!product || !Number.isSafeInteger(stock) || stock < 0) return
-    const updated = { ...product, stock }
-    setProducts(current => current.map(item => item.id === id ? updated : item))
-    cart.reconcileStock(updated)
-    announce(`Stock saved for ${product.name}.`)
-  }
-
-  function updateOrderStatus(reference: string, status: OrderStatus) {
-    setOrders(current => current.map(item => item.reference === reference ? { ...item, status } : item))
-    announce(`Order ${reference} updated to ${status.toLowerCase()}.`)
-  }
-
-  function completeOrder(completed: PortalOrder) {
-    setOrders(current => [completed, ...current])
-    setOrder(completed)
-  }
-
-  function saveAddress(userId: string, address: SavedAddress) {
-    setAddresses(current => {
-      const existing = current[userId] ?? []
-      const next = existing.some(entry => entry.id === address.id)
-        ? existing.map(entry => entry.id === address.id ? address : entry)
-        : [...existing, address]
-      const primary = address.primary ? address.id : (next.find(entry => entry.primary) ?? next[0]).id
-      return { ...current, [userId]: next.map(entry => ({ ...entry, primary: entry.id === primary })) }
-    })
-    announce('Shipping address saved.')
-  }
-
-  function deleteAddress(userId: string, addressId: string) {
-    setAddresses(current => {
-      const next = (current[userId] ?? []).filter(entry => entry.id !== addressId)
-      if (next.length && !next.some(entry => entry.primary)) next[0] = { ...next[0], primary: true }
-      return { ...current, [userId]: next }
-    })
-    announce('Shipping address deleted.')
-  }
+  const catalogFeedback = catalogStatus === 'loading'
+    ? <p role="status" className="page-space text-center">Loading products…</p>
+    : catalogStatus === 'error'
+      ? <div className="page-space text-center">
+          <p role="alert">Could not load products.</p>
+          <button type="button" className="button button-secondary mt-3" onClick={() => {
+            setCatalogStatus('loading')
+            setCatalogRetry(retry => retry + 1)
+          }}>Retry</button>
+        </div>
+      : null
 
   const actions = { onAdd: add, available: cart.available, products: published }
 
   return <div className="app-shell">
     <a className="skip-link button button-primary" href="#main-content">Skip to content</a>
-    <Navbar user={auth.user} role={auth.role} onLogout={auth.logout} onSwitchRole={auth.switchDevRole} theme={theme} onThemeChange={setTheme} itemCount={cart.summary.itemCount} cartDisabled={processing} onOpenCart={() => setDrawer('open')} />
+    <Navbar user={auth.user} role={auth.role} onLogout={() => { activeCheckout.current = null; auth.logout() }} theme={theme} onThemeChange={setTheme} itemCount={cart.summary.itemCount} cartDisabled={processing} onOpenCart={() => setDrawer('open')} />
     <main id="main-content" tabIndex={-1} className="flex-1">
       <Routes>
-        <Route path="/" element={<HomePage {...actions} />} />
-        <Route path="/products" element={<CatalogPage {...actions} />} />
+        <Route path="/" element={catalogFeedback ?? <HomePage {...actions} />} />
+        <Route path="/products" element={catalogFeedback ?? <CatalogPage {...actions} />} />
         <Route path="/products/:id" element={<ProductDetailPage {...actions} />} />
-        <Route path="/checkout" element={<CheckoutPage key={auth.user?.id ?? 'guest'} user={auth.user} onComplete={completeOrder} onProcessingChange={setProcessing} />} />
-        <Route path="/order-confirmation" element={<OrderConfirmationPage order={order} />} />
+        <Route path="/checkout" element={auth.status !== 'ready' ? <SessionFeedback /> :
+          !auth.user && activeCheckout.current && activeCheckout.current.identity !== 'guest'
+            ? <Navigate to="/login" state={{ from: '/checkout' }} replace />
+            : <CheckoutPage key={identity} user={auth.user} activeCheckout={activeCheckout} onComplete={value => setConfirmation({ identity, value })} onProcessingChange={setProcessing} onStockChanged={() => {
+          refreshStock()
+          cart.refreshStock()
+        }} />} />
+        <Route path="/order-confirmation" element={<OrderConfirmationPage confirmation={auth.status === 'ready' && confirmation?.identity === identity ? confirmation.value : null} />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route element={<ProtectedRoute />}>
-          <Route path="/account/:section?" element={<AccountPage orders={orders} addresses={addresses}
-            onSaveAddress={saveAddress} onDeleteAddress={deleteAddress} onNotice={announce} />} />
+          <Route path="/account" element={<AccountPage key={identity} />}>
+            <Route index element={<Navigate replace to="orders" />} />
+            <Route path="orders" element={<AccountOrders />} />
+            <Route path="orders/:id" element={<AccountOrders />} />
+            <Route path="profile" element={<AccountProfile />} />
+            <Route path="addresses" element={<AccountAddresses />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Route>
         </Route>
         <Route element={<ProtectedRoute admin />}>
-          <Route path="/admin/:section?" element={<AdminPage orders={orders} products={products}
-            onUpdateStock={updateStock} onUpdateOrderStatus={updateOrderStatus} />} />
+          <Route path="/admin" element={<AdminPage key={identity} published={published} status={catalogStatus} refresh={() => {
+            refreshStock()
+            cart.refreshStock()
+          }} />}>
+            <Route index element={<AdminDashboard />} />
+            <Route path="products" element={<AdminProductsPage />} />
+            <Route path="products/new" element={<AddProductPage />} />
+            <Route path="products/:id/edit" element={<AdminEditProductPage />} />
+            <Route path="inventory" element={<AdminInventoryPage />} />
+            <Route path="orders" element={<AdminOrdersPage />} />
+            <Route path="orders/:id" element={<AdminOrdersPage />} />
+            <Route path="payments" element={<AdminPaymentsPage />} />
+            <Route path="payments/:id" element={<AdminPaymentsPage />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Route>
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </main>
     <Footer />
-    <CartDrawer open={drawer === 'open'} navigated={drawer === 'navigated'} items={cart.items} summary={cart.summary}
+    <CartDrawer open={drawer === 'open'} navigated={drawer === 'navigated'} items={cart.items} summary={cart.summary} stockCheckError={cart.stockCheckError}
       onClose={() => setDrawer('closed')} onNavigate={() => setDrawer('navigated')} onQuantityChange={cart.changeQuantity}
       onRemove={id => {
         const removed = cart.items.find(item => item.product.id === id)

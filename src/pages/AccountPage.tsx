@@ -1,42 +1,18 @@
-import { useState } from 'react'
-import { MapPin, ReceiptText, UserRound } from 'lucide-react'
-import { Link, Navigate, NavLink, useParams } from 'react-router-dom'
-import { AddressBook } from '../components/account/AddressBook'
-import { OrderDetails } from '../components/account/OrderDetails'
-import { OrderHistoryCard } from '../components/account/OrderHistoryCard'
-import { ProfileForm } from '../components/account/ProfileForm'
+import { useCallback, useEffect, useState } from 'react'
+import { Link, NavLink, Outlet, useParams } from 'react-router-dom'
+import { authorizedOrdersEnabled, customerOrderAuthorization, ordersApi, type OrderResponse } from '../api/orders'
+import { ManagedOrder } from '../components/account/ManagedOrder'
+import { AccountSettings } from '../components/account/AccountSettings'
+import { OrderReceipt } from '../components/account/OrderDetails'
 import { Container } from '../components/layout/Container'
 import { Badge } from '../components/ui/Badge'
-import { EmptyState } from '../components/ui/EmptyState'
 import { useAuth } from '../hooks/useAuth'
-import type { PortalOrder, SavedAddress } from '../types/portal'
+import { formatCurrency } from '../utils/formatCurrency'
 import { NotFoundPage } from './NotFoundPage'
 
-const sections = [
-  { id: 'orders', label: 'Order history', icon: ReceiptText },
-  { id: 'profile', label: 'Personal profile', icon: UserRound },
-  { id: 'addresses', label: 'Saved addresses', icon: MapPin },
-]
-
-interface AccountPageProps {
-  orders: PortalOrder[]
-  addresses: Record<string, SavedAddress[]>
-  onSaveAddress: (userId: string, address: SavedAddress) => void
-  onDeleteAddress: (userId: string, addressId: string) => void
-  onNotice: (message: string) => void
-}
-
-export function AccountPage({ orders, addresses, onSaveAddress, onDeleteAddress, onNotice }: AccountPageProps) {
-  const auth = useAuth()
-  const { section } = useParams()
-  const [reference, setReference] = useState<string>()
-  const user = auth.user
-
+export function AccountPage() {
+  const { user } = useAuth()
   if (!user) return null
-  if (!section) return <Navigate to="/account/orders" replace />
-  if (!sections.some(entry => entry.id === section)) return <NotFoundPage />
-
-  const history = orders.filter(order => order.customerId === user.id)
   return <Container className="page-space portal-page">
     <header className="portal-header">
       <Badge>{user.role === 'ADMIN' ? 'Administrator' : 'Member'}</Badge>
@@ -45,23 +21,68 @@ export function AccountPage({ orders, addresses, onSaveAddress, onDeleteAddress,
     </header>
     <div className="account-layout">
       <nav className="portal-tabs account-tabs" aria-label="Your account">
-        {sections.map(({ id, label, icon: Icon }) => <NavLink end key={id} to={`/account/${id}`}><Icon size={17} aria-hidden="true" />{label}</NavLink>)}
+        <NavLink to="orders">Order history</NavLink>
+        <NavLink to="profile">Personal profile</NavLink>
+        <NavLink to="addresses">Saved addresses</NavLink>
       </nav>
-      <div className="portal-content">
-        {section === 'orders' && <>
-          <h2 className="mb-4">Order history</h2>
-          {history.length ? <div className="portal-fields">{history.map(order => <OrderHistoryCard key={order.reference} order={order} onView={setReference} />)}</div>
-            : <EmptyState icon={<ReceiptText size={30} />} title="No orders yet" description="Orders placed from your account will appear here."
-              action={<Link className="button button-primary" to="/products">Start shopping</Link>} />}
-          <OrderDetails order={history.find(order => order.reference === reference)} onClose={() => setReference(undefined)} />
-        </>}
-        {section === 'profile' && <>
-          <h2 className="mb-4">Personal profile</h2>
-          <ProfileForm key={user.id} user={user} onNotice={onNotice} onUpdateProfile={auth.updateProfile} onChangePassword={auth.changePassword} />
-        </>}
-        {section === 'addresses' && <AddressBook key={user.id} user={user} addresses={addresses[user.id] ?? []}
-          onSave={address => onSaveAddress(user.id, address)} onDelete={id => onDeleteAddress(user.id, id)} />}
-      </div>
+      <section className="portal-content"><Outlet /></section>
     </div>
   </Container>
+}
+
+export function AccountOrders() {
+  const { id } = useParams()
+  return id && authorizedOrdersEnabled ? <CustomerOrder key={id} id={id} /> : <OrderHistory id={id} />
+}
+
+function CustomerOrder({ id }: { id: string }) {
+  const load = useCallback((signal: AbortSignal) => ordersApi.detail(id, customerOrderAuthorization(), signal), [id])
+  return <><Link to="/account/orders" className="text-link">Back to order history</Link>
+    <ManagedOrder load={load} authorization={customerOrderAuthorization} />
+  </>
+}
+
+function OrderHistory({ id }: { id?: string }) {
+  const [orders, setOrders] = useState<OrderResponse[]>()
+  const [error, setError] = useState(false)
+  const [revision, setRevision] = useState(0)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    ordersApi.getMyOrders(controller.signal).then(result => {
+      if (!controller.signal.aborted) setOrders(result.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)))
+    }).catch(() => { if (!controller.signal.aborted) setError(true) })
+    return () => controller.abort()
+  }, [revision])
+
+  if (error) return <><p role="alert">Could not load your orders.</p><button className="button button-secondary mt-3" onClick={() => { setError(false); setRevision(value => value + 1) }}>Retry</button></>
+  if (!orders) return <p role="status">Loading your orders…</p>
+
+  if (id) {
+    const order = orders.find(entry => entry.id === id)
+    return order ? <>
+      <Link to="/account/orders" className="text-link">Back to order history</Link>
+      <OrderReceipt order={order} />
+    </> : <NotFoundPage />
+  }
+
+  return <>
+    <h2 className="mb-4">Order history</h2>
+    {orders.length ? <ul className="portal-fields">{orders.map(order => <li className="portal-panel p-4" key={order.id}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link className="text-link font-bold" to={order.id}>{order.orderNumber}</Link>
+        <Badge>{order.status}</Badge>
+      </div>
+      <p className="text-muted mt-2">{new Date(order.createdAt).toLocaleDateString()} · {formatCurrency(order.totalAmount, order.currency)}</p>
+    </li>)}</ul> : <p>Orders placed while signed in will appear here. <Link to="/products" className="text-link">Start shopping</Link></p>}
+  </>
+}
+
+export function AccountProfile() {
+  const { user } = useAuth()
+  return user ? <AccountSettings key={user.id} user={user} /> : null
+}
+
+export function AccountAddresses() {
+  return <><h2 className="mb-4">Saved addresses</h2><p>Address storage is currently unavailable. Enter your shipping address at checkout.</p></>
 }

@@ -1,6 +1,4 @@
-import type { CartItem, CartSummary } from './cart'
-
-export type PaymentMethod = 'CREDIT_CARD' | 'PAYPAL' | 'FAIL_CARD'
+export type PaymentMethod = 'CARD' | 'TIMEOUT' | 'FAIL_CARD'
 
 export interface ShippingInformation {
   firstName: string
@@ -16,10 +14,4 @@ export interface ShippingInformation {
 export interface CheckoutFormData {
   shipping: ShippingInformation
   paymentMethod: PaymentMethod
-}
-
-export interface Order {
-  reference: string
-  items: CartItem[]
-  summary: CartSummary
 }

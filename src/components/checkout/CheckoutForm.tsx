@@ -19,7 +19,7 @@ export function CheckoutForm({ data, errors, processing, onShippingChange, onBlu
     <fieldset disabled={processing} className="grid min-w-0 gap-6">
       <fieldset className="checkout-section">
         <legend>Shipping information</legend>
-        <p className="text-muted mb-4 text-sm">All fields are required. Use sample contact information for this mock order.</p>
+        <p className="text-muted mb-4 text-sm">All fields are required.</p>
         <ShippingFields shipping={data.shipping} errors={errors} onBlur={onBlur} onChange={onShippingChange} />
       </fieldset>
       <PaymentMethodSelector value={data.paymentMethod} onChange={onPaymentChange} />

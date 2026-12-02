@@ -3,7 +3,7 @@ import { Layers3, PackageCheck, Shirt } from 'lucide-react'
 import { ProductGrid, type PurchaseActions } from '../components/catalog/ProductGrid'
 import { ProductImage } from '../components/catalog/ProductImage'
 import { Container } from '../components/layout/Container'
-import { categories } from '../mocks/categories'
+import { categories } from '../data/categories'
 import type { Product } from '../types/product'
 import heroImage from '../assets/everyday-collection.jpg'
 

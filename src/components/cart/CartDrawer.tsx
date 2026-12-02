@@ -10,6 +10,7 @@ import { CartSummary } from './CartSummary'
 interface CartDrawerProps {
   items: CartItem[]
   summary: Totals
+  stockCheckError: boolean
   open: boolean
   navigated: boolean
   onClose: () => void
@@ -18,7 +19,7 @@ interface CartDrawerProps {
   onRemove: (id: string) => void
 }
 
-export function CartDrawer({ items, summary, open, navigated, onClose, onNavigate, onQuantityChange, onRemove }: CartDrawerProps) {
+export function CartDrawer({ items, summary, stockCheckError, open, navigated, onClose, onNavigate, onQuantityChange, onRemove }: CartDrawerProps) {
   return <Modal id="cart-drawer" title="Your bag" open={open} onClose={onClose} drawer navigated={navigated}>
     {items.length === 0 ? <div className="modal-scroll">
       <EmptyState icon={<ShoppingBag size={36} />} title="Your bag is empty" description="Explore the collection and add something you'll wear on repeat."
@@ -29,6 +30,7 @@ export function CartDrawer({ items, summary, open, navigated, onClose, onNavigat
       </div>
       <div className="modal-footer">
         <CartSummary summary={summary} />
+        {stockCheckError && <p role="status" className="form-feedback mt-3">Some bag stock could not be verified.</p>}
         <Link className="button button-primary mt-4 w-full" to="/checkout" onClick={onNavigate}>Proceed to checkout</Link>
         <Button variant="secondary" className="mt-2 w-full" onClick={onClose}>Continue shopping</Button>
       </div>

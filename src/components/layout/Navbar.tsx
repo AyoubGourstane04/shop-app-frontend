@@ -1,4 +1,4 @@
-import { Monitor, Moon, Search, ShoppingBag, Sun, TestTubeDiagonal } from 'lucide-react'
+import { Monitor, Moon, Search, ShoppingBag, Sun } from 'lucide-react'
 import { Link, NavLink } from 'react-router-dom'
 import type { Theme } from '../../contexts/ThemeContext'
 import { Button } from '../ui/Button'
@@ -11,7 +11,6 @@ interface NavbarProps {
   user: UserProfile | null
   role: SessionRole
   onLogout: () => void
-  onSwitchRole: (role: SessionRole) => void
   theme: Theme
   itemCount: number
   cartDisabled: boolean
@@ -19,7 +18,7 @@ interface NavbarProps {
   onThemeChange: (theme: Theme) => void
 }
 
-export function Navbar({ theme, itemCount, cartDisabled, onOpenCart, onThemeChange, user, role, onLogout, onSwitchRole }: NavbarProps) {
+export function Navbar({ theme, itemCount, cartDisabled, onOpenCart, onThemeChange, user, role, onLogout }: NavbarProps) {
   const ThemeIcon = theme === 'light' ? Sun : theme === 'dark' ? Moon : Monitor
   return <header className="site-header">
     <Container className="nav-layout">
@@ -40,15 +39,6 @@ export function Navbar({ theme, itemCount, cartDisabled, onOpenCart, onThemeChan
             if (value === 'light' || value === 'dark' || value === 'system') onThemeChange(value)
           }}>
             <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
-          </Select>
-        </div>
-        <div className="theme-control dev-role-control" title="Demo role">
-          <TestTubeDiagonal size={18} aria-hidden="true" />
-          <Select aria-label="Demo role" value={role} disabled={cartDisabled} onChange={event => {
-            const value = event.target.value
-            if (value === 'GUEST' || value === 'CUSTOMER' || value === 'ADMIN') onSwitchRole(value)
-          }}>
-            <option value="GUEST">Guest</option><option value="CUSTOMER">Customer</option><option value="ADMIN">Admin</option>
           </Select>
         </div>
         <UserMenu user={user} onLogout={onLogout} />

@@ -1,10 +1,10 @@
-import { CreditCard, FlaskConical, Wallet } from 'lucide-react'
+import { CreditCard, FlaskConical, Clock } from 'lucide-react'
 import type { PaymentMethod } from '../../types/checkout'
 
 const methods = [
-  { value: 'CREDIT_CARD', label: 'Credit card', icon: CreditCard },
-  { value: 'PAYPAL', label: 'PayPal', icon: Wallet },
-  { value: 'FAIL_CARD', label: 'Test declined card', icon: FlaskConical },
+  { value: 'CARD', label: 'Test card (CARD)', icon: CreditCard },
+  { value: 'TIMEOUT', label: 'Test gateway timeout (TIMEOUT)', icon: Clock },
+  { value: 'FAIL_CARD', label: 'Test declined card (FAIL_CARD)', icon: FlaskConical },
 ] as const
 
 interface PaymentMethodSelectorProps { value: PaymentMethod; onChange: (value: PaymentMethod) => void }
