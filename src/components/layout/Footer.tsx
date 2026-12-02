@@ -10,7 +10,7 @@ export function Footer() {
           <Link to="/products">Shop all</Link><Link to="/products?category=tops">Tops</Link><Link to="/products?category=bottoms">Bottoms</Link><Link to="/products?category=accessories">Accessories</Link>
         </nav>
       </div>
-      <div className="footer-meta"><span>© {new Date().getFullYear()} Form &amp; Field</span><span>United States · USD</span></div>
+      <div className="footer-meta"><span>© {new Date().getFullYear()} Form &amp; Field</span><span>Morocco · MAD</span></div>
     </Container>
   </footer>
 }

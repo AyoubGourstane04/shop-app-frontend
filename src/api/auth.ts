@@ -11,7 +11,7 @@ export interface AuthResponse{
 export type ProfilePatch = { firstName?: string; lastName?: string; phone?: string | null }
 export type PasswordChange = { currentPassword: string; newPassword: string }
 export const profileEditingEnabled = import.meta.env.VITE_PROFILE_EDITING_ENABLED !== 'false'
-export const passwordChangesEnabled = import.meta.env.VITE_ACCOUNT_SECURITY_FORM_ENABLED === 'true'
+export const passwordChangesEnabled = import.meta.env.VITE_ACCOUNT_SECURITY_FORM_ENABLED !== 'false'
 export type AddressWrite = ShippingInformation & { primary: boolean }
 export type AddressResponse = AddressWrite & { id: string }
 
