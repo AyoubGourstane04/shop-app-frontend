@@ -10,6 +10,7 @@ export const AuthContext = createContext<AuthContextValue | null>(null)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState(getStoredToken)
   const [user, setUser] = useState<UserProfile | null>(null)
+  const [passwordChanged, setPasswordChanged] = useState(false)
   const [status, setStatus] = useState<AuthContextValue['status']>(() => token ? 'loading' : 'ready')
   const [revision, setRevision] = useState(0)
   const authOperation = useRef(0)
@@ -19,6 +20,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStoredToken(null)
     setToken(null)
     setUser(null)
+    setPasswordChanged(false)
     setStatus('ready')
   }
 
@@ -65,6 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const next = getStoredToken()
       setToken(next)
       setUser(null)
+      setPasswordChanged(false)
       setStatus(next ? 'loading' : 'ready')
     }
     window.addEventListener('storage', sessionChanged)
@@ -80,6 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (getStoredToken() !== response.token) return { success: false, error: 'Allow browser storage to sign in.' }
       setToken(response.token)
       setUser(response.user)
+      setPasswordChanged(false)
       setStatus('ready')
       return { success: true }
     } catch (error) {
@@ -88,7 +92,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   const value: AuthContextValue = {
-    user, status, isAuthenticated: Boolean(user), role: user?.role ?? 'GUEST',
+    user, status, passwordChanged, isAuthenticated: Boolean(user), role: user?.role ?? 'GUEST',
     retry: () => {
       setStatus(token ? 'loading' : 'ready')
       setRevision(value => value + 1)
@@ -106,6 +110,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await authApi.changePassword(changes, token)
       if (getStoredToken() !== token) throw new ApiError(401, 'Your session changed. Sign in again.')
       endSession()
+      setPasswordChanged(true)
     },
     logout: endSession,
   }

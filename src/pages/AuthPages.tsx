@@ -63,7 +63,7 @@ export function LoginPage() {
   }
 
   return <AuthCard title="Welcome back" subtitle="Sign in to access your orders and saved details.">
-    {state?.passwordChanged === true && <p role="status" className="mb-4">Your password was changed. Sign in with your new password.</p>}
+    {auth.passwordChanged && <p role="status" className="mb-4">Your password was changed. Sign in with your new password.</p>}
     <LoginForm credentials={credentials} pending={pending} error={error}
       onChange={value => { setError(''); setCredentials(value) }}
       onSubmit={value => void submit(() => auth.login(value))} />

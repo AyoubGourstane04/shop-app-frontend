@@ -16,6 +16,7 @@ export interface AuthResult { success: boolean; error?: string }
 
 export interface AuthContextValue {
   user: UserProfile | null
+  passwordChanged: boolean
   status: 'loading' | 'ready' | 'error'
   retry: () => void
   isAuthenticated: boolean

@@ -1,5 +1,4 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { passwordChangesEnabled, profileEditingEnabled, type ProfilePatch } from '../../api/auth'
 import { useAuth } from '../../hooks/useAuth'
 import type { UserProfile } from '../../types/user'
@@ -75,7 +74,6 @@ function ProfileForm({ user }: { user: UserProfile }) {
 
 function PasswordForm() {
   const { changePassword } = useAuth()
-  const navigate = useNavigate()
   const pending = useRef(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -101,7 +99,6 @@ function PasswordForm() {
     setError('')
     try {
       await changePassword({ currentPassword, newPassword })
-      navigate('/login', { replace: true, state: { passwordChanged: true } })
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Could not change your password.')
     } finally { pending.current = false; setBusy(false) }
