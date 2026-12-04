@@ -388,3 +388,44 @@ test('password change sends only the two passwords and does not read a 204 respo
 }, async () => {
   assert.equal(await authApi.changePassword({ currentPassword: 'old-password', newPassword: 'new-password' }, 'owner-jwt'), undefined)
 }))
+
+test('admin image uploads retain multipart files and let fetch set the boundary', async () => {
+  const { uploadProductImage } = await server.ssrLoadModule('/src/api/adminImages.ts')
+  local.set(tokenKey, 'admin-jwt')
+  const methods = ['jpeg', 'png', 'webp']
+  const sent = []
+  await withFetch(async (url, init) => {
+    assert.equal(url, '/api/v1/admin/images')
+    assert.equal(init.method, 'POST')
+    assert.equal(init.headers.get('Authorization'), 'Bearer admin-jwt')
+    assert.equal(init.headers.has('Content-Type'), false)
+    assert.ok(init.body instanceof FormData)
+    const file = init.body.get('file')
+    assert.equal(await file.text(), 'fixture')
+    sent.push(file.type)
+    const wire = new Request('https://example.test' + url, init)
+    assert.match(wire.headers.get('Content-Type'), /^multipart\/form-data; boundary=/)
+    return Response.json({ key: 'products/image', imageUrl: 'https://images.example.test/products/image' }, { status: 201 })
+  }, async () => {
+    for (const type of methods) {
+      const result = await uploadProductImage(new File(['fixture'], 'test.' + type, { type: 'image/' + type }))
+      assert.equal(result.imageUrl, 'https://images.example.test/products/image')
+    }
+  })
+  assert.deepEqual(sent, methods.map(type => 'image/' + type))
+})
+
+test('image upload validates size and MIME and reports server ProblemDetail failures', async () => {
+  const { uploadProductImage, validateProductImage, imageUploadError } = await server.ssrLoadModule('/src/api/adminImages.ts')
+  const valid = new File(['fixture'], 'image.png', { type: 'image/png' })
+  assert.equal(validateProductImage(valid), undefined)
+  assert.match(validateProductImage(new File(['gif'], 'image.gif', { type: 'image/gif' })), /JPEG/)
+  assert.match(validateProductImage(new File([new Uint8Array(5_242_881)], 'large.png', { type: 'image/png' })), /5 MiB/)
+  assert.match(validateProductImage(new File([], 'empty.png', { type: 'image/png' })), /nonempty/)
+  for (const status of [400, 401, 403, 413, 415, 502]) {
+    local.set(tokenKey, 'admin-jwt')
+    await withFetch(async () => Response.json({ detail: 'Image failure ' + status }, { status }), async () => {
+      await assert.rejects(uploadProductImage(valid), error => error.status === status && imageUploadError(error) === 'Image failure ' + status)
+    })
+  }
+})

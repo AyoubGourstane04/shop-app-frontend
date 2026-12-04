@@ -374,7 +374,7 @@ function AdminProductEditor({ id }: { id: string }) {
       </div>
       <ProductForm key={formRevision} product={product} busy={busy}
         disabled={!adminProductManagementEnabled || loading}
-        onSave={(request: ProductWrite) => void change(() => adminProductsApi.update(id, request), false)} />
+        onSave={(request: ProductWrite) => change(() => adminProductsApi.update(id, request), false)} />
     </>}
   </div>
 }

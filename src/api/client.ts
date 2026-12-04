@@ -34,7 +34,7 @@ export async function requestWithHeaders<T>(endpoint: string, options: RequestOp
   const token = authRequest ? null : authorization === undefined ? getStoredToken() : authorization
   const requestHeaders = new Headers(headers)
   requestHeaders.set('X-Correlation-Id', crypto.randomUUID())
-  if (config.body !== undefined) requestHeaders.set('Content-Type', 'application/json')
+  if (config.body !== undefined && !(config.body instanceof FormData)) requestHeaders.set('Content-Type', 'application/json')
   if (token) requestHeaders.set('Authorization', `Bearer ${token}`)
 
   let response: Response
@@ -67,7 +67,7 @@ export async function request<T>(endpoint: string, options?: RequestOptions): Pr
   return (await requestWithHeaders<T>(endpoint, options)).data
 }
 
-const payload = (body: unknown) => body === undefined ? undefined : JSON.stringify(body)
+const payload = (body: unknown) => body === undefined || body instanceof FormData ? body : JSON.stringify(body)
 
 export const apiClient = {
   get: <T>(url: string, options?: RequestOptions) => request<T>(url, { ...options, method: 'GET' }),
