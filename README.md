@@ -1,44 +1,148 @@
-# Form & Field
+# Form & Field — E-Commerce Frontend
 
-A responsive clothing storefront and admin portal built with React, TypeScript, Vite, and Tailwind CSS. It connects to the Spring Boot shop API and supports light, dark, and system themes.
+A modern, responsive e-commerce web application built with React and TypeScript, providing a complete shopping experience and an administration dashboard.
+
+**Live application:** [formandfield.dpdns.org](https://formandfield.dpdns.org)  
+**Backend repository:** [shop-app-backend](https://github.com/AyoubGourstane04/shop-app-backend)
 
 ## Features
 
-- **Storefront** — browse products, check stock, manage a shopping bag, and try simulated checkout locally.
-- **Customer accounts** — register, sign in, edit profiles, change passwords, view orders, and cancel eligible unpaid orders.
-- **Administration** — view dashboard statistics, manage products and inventory, and browse read-only order and payment records.
+### Customer Experience
 
-## Local setup
+- Product catalog with search and filtering.
+- Product details and shopping cart management.
+- Customer registration and authentication.
+- Guest and authenticated checkout.
+- Simulated payment processing.
+- Order tracking and purchase history.
+- Profile and account security management.
 
-Use Node.js 24 and npm. Start the Spring Boot backend with PostgreSQL and Redis on port 8080, then run:
+### Administration
 
-```sh
+- Administration dashboard.
+- Product creation, editing, publishing and archiving.
+- Product image uploads to Cloudflare R2.
+- Inventory management and stock adjustments.
+- Order and payment monitoring.
+
+### User Interface
+
+- Responsive layouts for mobile, tablet and desktop.
+- Light and dark themes.
+- Reusable, typed React components.
+- Form validation, loading states and error handling.
+
+## Technology Stack
+
+| Technology | Purpose |
+|---|---|
+| React | User interface |
+| TypeScript | Type safety |
+| Vite | Development and build tooling |
+| Tailwind CSS | Styling and responsive design |
+| Lucide React | Icons |
+| Nginx | Static file serving and API reverse proxy |
+| Docker | Containerization |
+| Oracle Cloud Infrastructure | Cloud hosting |
+| Cloudflare | DNS, HTTPS and CDN |
+
+## Architecture
+
+The frontend communicates with the Spring Boot REST API through a same-origin Nginx reverse proxy.
+
+```text
+Browser
+   |
+Cloudflare (HTTPS)
+   |
+OCI HTTPS Reverse Proxy
+   |
+Nginx
+   |-------------------|
+React Static Files    /api/
+                       |
+                  Spring Boot
+```
+
+Product images are delivered independently through Cloudflare R2 and its dedicated CDN domain.
+
+## Getting Started
+
+### Prerequisites
+
+- Node.js 24
+- npm
+- Running Spring Boot backend
+
+### Installation
+
+```bash
+git clone https://github.com/AyoubGourstane04/shop-app-frontend.git
+cd shop-app-frontend
 npm ci
 npm run dev
 ```
 
-Open `http://localhost:5173`. Vite proxies `/api` to Spring. Use a backend-provisioned ADMIN account for `/admin`.
+The development server is available at:
 
-Change your password at `/account/profile`, then sign in again with the new password.
+`http://localhost:5173`
 
-For local checkout, set `VITE_LOCAL_PAYMENT_ENABLED=true` in `.env.local` and restart Vite. `CARD` simulates approval, `FAIL_CARD` a decline, and `TIMEOUT` gateway unavailability.
+### Environment Configuration
 
-## Checks
+Vite environment variables control application feature availability.
 
-```sh
-npm run typecheck
-npm test
+To enable simulated checkout during local development, create a `.env.local` file containing:
+
+```dotenv
+VITE_LOCAL_PAYMENT_ENABLED=true
+```
+
+Vite environment variables are injected at build time. Docker deployments configure these variables through build arguments.
+
+Never store confidential credentials in frontend environment variables.
+
+## Production Build
+
+```bash
 npm run build
+npm run preview
 ```
 
-Contract tests use stubbed API responses. The production bundle is written to `dist/`.
+The generated static files are available in the `dist/` directory.
 
-## Docker deployment
+## Docker Deployment
 
-```sh
-docker build -t form-field-frontend .
+The frontend uses a multi-stage Docker build:
+
+1. Node.js installs dependencies and compiles the React application.
+2. Nginx serves the generated static files and proxies API requests to Spring Boot.
+
+For full-stack deployment, clone both repositories as sibling directories and execute the following from the backend repository:
+
+```bash
+docker compose -f compose.full.yaml up -d --build
 ```
 
-Run the image on the private network shared with Spring and set `BACKEND_UPSTREAM` to the Spring service address. It defaults to `backend:8080`. Nginx serves the frontend, supports direct navigation to nested routes, and forwards `/api/` to Spring. Put an HTTPS ingress in front of Nginx for cloud deployment.
+## Cloud Deployment
 
-Public payments and production replay remain gated pending HTTPS checkout verification.
+The application has been deployed on an Oracle Cloud Infrastructure ARM64 VM with:
+
+- Docker Compose orchestration.
+- Nginx reverse proxies.
+- Cloudflare DNS and destination port mapping.
+- Full (strict) HTTPS encryption.
+- Cloudflare R2 object storage.
+- CDN caching for uploaded product images.
+- Container CPU and memory limits.
+
+## Project Scope
+
+Developed as an academic engineering project demonstrating modern frontend development, full-stack integration and cloud computing infrastructure.
+
+All payment transactions are simulated.
+
+## Author
+
+**Ayoub Gourstane**
+
+[GitHub](https://github.com/AyoubGourstane04)
