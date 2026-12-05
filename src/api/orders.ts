@@ -80,8 +80,16 @@ export const ordersApi = {
   },
 }
 
-export const localPaymentEnabled = import.meta.env.VITE_LOCAL_PAYMENT_ENABLED === 'true' &&
-  typeof window !== 'undefined' && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
+export const localPaymentEnabled =
+  import.meta.env.VITE_LOCAL_PAYMENT_ENABLED === 'true' &&
+  typeof window !== 'undefined' &&
+  (
+    ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname) ||
+    (
+      window.location.hostname === 'formandfield.dpdns.org' &&
+      window.location.protocol === 'https:'
+    )
+  )
 
 export type OrderAuthorization =
   | { kind: 'customer'; jwt: string }

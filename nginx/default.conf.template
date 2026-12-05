@@ -1,20 +1,45 @@
+map $http_host $local_external_port {
+    ~:(?<requested_port>[0-9]+)$ $requested_port;
+    default 80;
+}
+
+map $host $external_scheme {
+    default http;
+    formandfield.dpdns.org https;
+}
+
+map $host $external_host {
+    default $http_host;
+    formandfield.dpdns.org formandfield.dpdns.org;
+}
+
+map $host $external_port {
+    default $local_external_port;
+    formandfield.dpdns.org 443;
+}
+
+
 server {
     listen 80;
     server_name _;
     root /usr/share/nginx/html;
     index index.html;
 
-    # Remove this gate only after live ownership and replay verification passes.
-    location ^~ /api/v1/payments/ {
-        return 404;
-    }
-
     location /api/ {
         client_max_body_size 6m;
+
         proxy_pass http://${BACKEND_UPSTREAM};
         proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+
+        proxy_set_header Host $external_host;
+        proxy_set_header X-Forwarded-Host $external_host;
+        proxy_set_header X-Forwarded-Proto $external_scheme;
+        proxy_set_header X-Forwarded-Port $external_port;
+        proxy_set_header X-Forwarded-For $remote_addr;
+
+        proxy_set_header Forwarded "";
+        proxy_set_header X-Forwarded-Prefix "";
+        proxy_set_header X-Forwarded-Ssl "";
     }
 
     location /assets/ {

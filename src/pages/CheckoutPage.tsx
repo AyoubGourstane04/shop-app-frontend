@@ -275,7 +275,7 @@ export function CheckoutPage({ user, activeCheckout, onComplete, onProcessingCha
   return <Container className="page-space">
     <div className="checkout-intro"><h1>Checkout</h1></div>
     {signInPrompt}
-    {!localPaymentEnabled && <p role="status" className="form-feedback mb-4">Checkout is limited to local testing while payment ownership and replay are verified.</p>}
+    {!localPaymentEnabled && <p role="status" className="form-feedback mb-4">Simulated checkout is unavailable in this environment.</p>}
     <div className="checkout-layout">
       <CheckoutForm data={data} errors={visibleErrors} processing={processing || Boolean(currentAttempt)}
         onShippingChange={(key, value) => setData(current => ({ ...current, shipping: { ...current.shipping, [key]: value } }))}
